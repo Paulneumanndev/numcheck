@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "numcheck"
+version = "0.1.0"
+description = "Catch wrong and invented figures in LLM output and articles: checks every number, percentage and amount against the source text, with rounding and hedges. CLI, eval and GitHub Action."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [{ name = "Paul Neumann" }]
+keywords = ["llm", "hallucination", "evaluation", "eval", "fact-checking", "numbers", "statistics", "data-journalism", "grounding", "rag", "journalism", "verification"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Text Processing :: Linguistic",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Intended Audience :: Developers",
+  "Environment :: Console",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/Paulneumanndev/numcheck"
+Source = "https://github.com/Paulneumanndev/numcheck"
+Issues = "https://github.com/Paulneumanndev/numcheck/issues"
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+numcheck = "numcheck.cli:main"
+
+[tool.setuptools]
+packages = ["numcheck"]

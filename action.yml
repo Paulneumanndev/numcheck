@@ -1,0 +1,37 @@
+name: numcheck
+description: Fail the build when a text states figures its sources do not support.
+branding:
+  icon: check-square
+  color: green
+inputs:
+  draft:
+    description: File whose figures are checked
+    required: true
+  sources:
+    description: Source files or URLs, one per line
+    required: true
+  fail-on:
+    description: missing (default, fails on figures without a source), approx (also hedged ones), or none
+    default: missing
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      env:
+        DRAFT: ${{ inputs.draft }}
+        SOURCES: ${{ inputs.sources }}
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        pip install --quiet "${{ github.action_path }}"
+        args=()
+        while IFS= read -r s; do [ -n "$s" ] && args+=(-s "$s"); done <<< "$SOURCES"
+        set +e
+        numcheck check "$DRAFT" "${args[@]}" --fail-on "$FAIL_ON" -f markdown > numcheck-report.md
+        code=$?
+        set -e
+        cat numcheck-report.md >> "$GITHUB_STEP_SUMMARY"
+        cat numcheck-report.md
+        exit $code
