@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "numcheck"
-version = "0.1.0"
+version = "0.1.1"
 description = "Catch wrong and invented figures in LLM output and articles: checks every number, percentage and amount against the source text, with rounding and hedges. CLI, eval and GitHub Action."
 readme = "README.md"
 license = "MIT"
