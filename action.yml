@@ -1,4 +1,4 @@
-name: numcheck
+name: numcheck figure check
 description: Fail the build when a text states figures its sources do not support.
 branding:
   icon: check-square
