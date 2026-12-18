@@ -63,3 +63,15 @@ def test_cli_and_eval(capsys):
     res = evals.run(str(EX / "runs.jsonl"))
     assert res["models"]["model-a"]["unsupported_rate"] == 0.0
     assert res["models"]["model-b"]["unsupported_rate"] == 0.5  # the year matches, the revenue does not
+
+
+def test_fractions():
+    src = {"s": "The Committee raised the target range by 1/4 percentage point to 4 to 4-1/4 percent. "
+                "Rates rose ½ percent last year."}
+    for draft in ("The range is now 4.25 percent.", "The range is now 4¼ percent.",
+                  "A rise of 0.25 percentage points.", "A rise of ¼ percentage point.",
+                  "Rates rose 0.5 percent.", "The range is 4 1/4 percent."):
+        r = check(draft, src).results
+        assert len(r) == 1 and r[0].state == "exact", (draft, r)
+    assert check("The range is now 4.5 percent.", src).results[0].state == "missing"
+    assert [f.value for f in extract("open 24/7, on 1/2/2026")] == [24]  # dates are not fractions

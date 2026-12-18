@@ -35,6 +35,7 @@ draft.md:7  NO SOURCE   2024   …fell by 7.5 percentage points since 2024.
 | NO SOURCE | no source value fits; the two closest values of the same kind are shown |
 
 - Understands units and scales: `€4.2m`, `$3bn`, `1,248`, `39.6%`, `7.5 percentage points`, `4,2 Mio. Euro`, `2 Milliarden`.
+- Fractions as central banks write them: `4¼ percent`, `4-1/4 percent` and `1/4 percentage point` match `4.25` and `0.25`.
 - English and German number formats (`1,234.5` and `1.234,5`), guessed per text or set with `--lang`. German *Billion* is read as 10¹².
 - Percent never matches a plain number, percentage points never match percent, years only match years.
 - Skips list markers, numbers inside words and links, and bare numbers below 10.

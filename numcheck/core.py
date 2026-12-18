@@ -43,6 +43,10 @@ _URL = re.compile(r"https?://\S+|\]\([^)]*\)|`[^`]*`")
 _UNIT_WORDS = sorted(
     [re.escape(w) for w in [*SCALES, *PERCENT, *POINTS, *CURRENCY]], key=len, reverse=True)
 _SUFFIX = re.compile(r"\s*(" + "|".join(_UNIT_WORDS) + r")(?:(?<=mio|mrd|tsd)\.)?(?![\w])", re.I)
+_VULGAR = {"¼": 0.25, "½": 0.5, "¾": 0.75, "⅛": 0.125, "⅜": 0.375, "⅝": 0.625, "⅞": 0.875}
+# "4¼", "4 ¼", "4-1/4", "4 1/4" after a whole number; "1/4" or "¼" on their own
+_FRACTION = re.compile(r"[ \u00a0-]?([¼½¾⅛⅜⅝⅞])|[ \u00a0-]([1357])/([248])(?![\d/])")
+_LONE_FRACTION = re.compile(r"(?<![\w.,/\-])(?:([¼½¾⅛⅜⅝⅞])|([1357])/([248]))(?![\d/])")
 _PREFIX = re.compile(r"(€|\$|£|us\$|eur|usd|gbp)\s*$", re.I)
 
 
@@ -127,18 +131,40 @@ def extract(text: str, lang: str = "auto") -> list[Figure]:
         lang = language(text)
     clean = _URL.sub(lambda m: " " * len(m.group(0)), text)
     found = []
+    spans = []  # (start, end, whole digits as written, fractional digits, value)
     for m in _number_re(lang).finditer(clean):
+        if spans and m.start() < spans[-1][1]:
+            continue  # the "1" of "4 1/4"
         whole, frac = m.group(1), m.group(2) or ""
-        if clean[m.end():m.end() + 1].isalpha() and not _SUFFIX.match(clean, m.end()):
-            continue  # part of a word or code: "5G", "COVID19x", "3rd"
-        line_start = clean.rfind("\n", 0, m.start()) + 1
-        if not clean[line_start:m.start()].strip(" #>*-") and clean[m.end():m.end() + 1] in (".", ")"):
-            continue  # "1." or "2)" at the start of a line
         digits = re.sub(r"\D", "", whole)
-        value = float(digits + ("." + frac if frac else ""))
-        end = m.end()
+        value, end = float(digits + ("." + frac if frac else "")), m.end()
+        f = None if frac else _FRACTION.match(clean, end)
+        if f:
+            part = _VULGAR[f.group(1)] if f.group(1) else int(f.group(2)) / int(f.group(3))
+            if part < 1:
+                value, end = value + part, f.end()
+                frac = f"{part:.3f}".rstrip("0")[2:]
+        elif clean[end:end + 1] == "/" and digits in ("1", "3", "5", "7") and re.match(r"/[248](?![\d/])", clean[end:]) \
+                and int(digits) < int(clean[end + 1]):
+            frac = f"{int(digits) / int(clean[end + 1]):.3f}".rstrip("0")[2:]
+            value, end, digits = int(digits) / int(clean[end + 1]), end + 2, "0"
+        spans.append((m.start(), end, whole, digits, frac, value))
+    for f in _LONE_FRACTION.finditer(clean):
+        if any(a <= f.start() < b for a, b, *_ in spans):
+            continue
+        part = _VULGAR[f.group(1)] if f.group(1) else int(f.group(2)) / int(f.group(3))
+        if part < 1:
+            spans.append((f.start(), f.end(), "0", "0", f"{part:.3f}".rstrip("0")[2:], part))
+    spans.sort()
+    for start0, end, whole, digits, frac, value in spans:
+        m_end = end
+        if clean[end:end + 1].isalpha() and not _SUFFIX.match(clean, end):
+            continue  # part of a word or code: "5G", "COVID19x", "3rd"
+        line_start = clean.rfind("\n", 0, start0) + 1
+        if not clean[line_start:start0].strip(" #>*-") and clean[end:end + 1] in (".", ")"):
+            continue  # "1." or "2)" at the start of a line
         kind, scale, unit_text = "number", 1.0, ""
-        prefix = _PREFIX.search(clean[max(0, m.start() - 4):m.start()])
+        prefix = _PREFIX.search(clean[max(0, start0 - 4):start0])
         if prefix:
             kind = CURRENCY[prefix.group(1).lower()]
         for _ in range(2):  # e.g. "4.2 million euros"
@@ -162,22 +188,22 @@ def extract(text: str, lang: str = "auto") -> list[Figure]:
             elif word in CURRENCY:
                 kind = CURRENCY[word]
             end = s.end()
-            unit_text = clean[m.end():end]
+            unit_text = clean[m_end:end]
         if kind == "number" and scale == 1.0 and not frac:
             if len(digits) == 4 and 1800 <= value <= 2100 and digits == whole:
                 kind = "year"
             elif value < 10:
                 continue
-        before = clean[max(0, m.start() - 25):m.start()].lower()
+        before = clean[max(0, start0 - 25):start0].lower()
         if prefix:
             before = before[: len(before) - len(prefix.group(0))]
         hedge = next((h for h, words in HEDGES.items()
                       if any(re.search(rf"(?<!\w){re.escape(w)}\s*$", before.rstrip()) for w in words)), None)
-        start = m.start() - (len(prefix.group(0)) if prefix else 0)
+        start = start0 - (len(prefix.group(0)) if prefix else 0)
         found.append(Figure(
             text=text[start:end].strip(), value=value * scale, kind=kind, decimals=len(frac), scale=scale,
             trailing_zeros=0 if frac else len(digits) - len(digits.rstrip("0")),
-            hedge={"above": "about"}.get(hedge, hedge), line=text.count("\n", 0, m.start()) + 1,
+            hedge={"above": "about"}.get(hedge, hedge), line=text.count("\n", 0, start0) + 1,
             context=_context(text, start, end)))
     return found
 
